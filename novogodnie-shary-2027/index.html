@@ -167,7 +167,7 @@ textarea:focus,.chip:focus-visible,.sm:focus-visible{outline:3px solid var(--gol
 <script>
 {
 const DEF = `ЁЛКА СНЕГ МОРОЗ ЗИМА САНИ САНКИ ВЬЮГА МЕТЕЛЬ ПУРГА СТУЖА ИНЕЙ УЗОР СУГРОБ СНЕЖИНКА СНЕГОПАД СОСУЛЬКА СНЕГОВИК СНЕГУРОЧКА ПОДАРОК СЮРПРИЗ ИГРУШКА ГИРЛЯНДА МИШУРА ЗВЕЗДА СВЕЧА ХЛОПУШКА КОНФЕТТИ СЕРПАНТИН ФЕЙЕРВЕРК САЛЮТ КУРАНТЫ ПОЛНОЧЬ ЖЕЛАНИЕ ПРАЗДНИК КАРНАВАЛ МАСКАРАД КОСТЮМ МАСКА ХОРОВОД ВЕЧЕРИНКА ЗАСТОЛЬЕ ВЕСЕЛЬЕ ТРАДИЦИЯ КАНИКУЛЫ КАЛЕНДАРЬ ДЕКАБРЬ ЯНВАРЬ РОЖДЕСТВО СКАЗКА ЧУДО ВОЛШЕБСТВО МАНДАРИН ОЛИВЬЕ САЛАТ СЕЛЁДКА ХОЛОДЕЦ ИКРА БУТЕРБРОД ШАМПАНСКОЕ БОКАЛ ТОСТ ГЛИНТВЕЙН КАКАО ПРЯНИК ИМБИРЬ КОРИЦА ЛЕДЕНЕЦ КОНФЕТА ТОРТ ВАРЕЖКИ ВАЛЕНКИ ШАПКА ШАРФ ШУБА СВИТЕР НОСКИ КАМИН ПОСОХ МЕШОК ОЛЕНЬ УПРЯЖКА ТРОЙКА БУБЕНЦЫ КОЛОКОЛЬЧИК КОНЬКИ ЛЫЖИ КАТОК ГОРКА ШИШКА ХВОЯ ОТКРЫТКА ПОЗДРАВЛЕНИЕ ОБЕЩАНИЕ УПАКОВКА ОГОНЁК ЧАСЫ ЭЛЬФ СЕВЕР
-ВЕНОК БАНТ БУСЫ ДОЖДИК ФОНАРИК ФОЛЬГА ЛЕНТА БЛЁСТКИ ПОДСВЕЧНИК ЩЕЛКУНЧИК ПИХТА СОСНА ЛАПНИК МАКУШКА ЛАМПОЧКА ПИСЬМО КОНВЕРТ КОРОБКА КОЛПАК БОРОДА УТКА ГУСЬ ИНДЕЙКА ВИНЕГРЕТ ГОРОШЕК ШПРОТЫ ТАРТАЛЕТКА КАНАПЕ АНАНАС ХУРМА ПЕЧЕНЬЕ ГЛАЗУРЬ МАРЦИПАН ШОКОЛАД АПЕЛЬСИН ГВОЗДИКА СБИТЕНЬ ПУНШ СИДР ПРОБКА СНЕГИРЬ ЗАЯЦ ХАСКИ ЛАПЛАНДИЯ НАРТЫ ЛЕДЯНКА СНЕЖКИ МОРКОВКА ТУЛУП МУФТА ХОККЕЙ КЛЮШКА ШАЙБА ТЮБИНГ СНОУБОРД СНЕГОХОД ПОЛОЗЬЯ ЛЫЖНЯ ФИГУРИСТ ПЕРЧАТКИ ПОРОША ПОЗЁМКА НАСТ ГОЛОЛЁД ПРОРУБЬ ЛЬДИНА СИЯНИЕ СНЕГОКАТ СНЕГОСТУПЫ МЕТЛА УТРЕННИК ЯРМАРКА КОРПОРАТИВ КОЛЯДКИ СВЯТКИ СОЧЕЛЬНИК АДВЕНТ ВЕРТЕП БАЛЕТ КАНУН ВИКТОРИНА ФАНТЫ ЛОТЕРЕЯ КАРАОКЕ ТАНЦЫ ДИСКОТЕКА КОНЦЕРТ КОНКУРС ЛОТО ПРЕДСКАЗАНИЕ ГРИНЧ МОРОЗКО САНТА ГНОМ РУДОЛЬФ ОТСЧЁТ ОБРАЩЕНИЕ ДВЕНАДЦАТЬ СКАТЕРТЬ ХРУСТАЛЬ`;
+ВЕНОК БАНТ БУСЫ ДОЖДИК ФОНАРИК ФОЛЬГА ЛЕНТА БЛЁСТКИ ПОДСВЕЧНИК ЩЕЛКУНЧИК ПИХТА СОСНА ЛАПНИК МАКУШКА ЛАМПОЧКА ПИСЬМО КОНВЕРТ КОРОБКА КОЛПАК БОРОДА УТКА ГУСЬ ИНДЕЙКА ВИНЕГРЕТ ГОРОШЕК ШПРОТЫ ТАРТАЛЕТКА КАНАПЕ АНАНАС ХУРМА ПЕЧЕНЬЕ ГЛАЗУРЬ МАРЦИПАН ШОКОЛАД АПЕЛЬСИН ГВОЗДИКА СБИТЕНЬ ПУНШ СИДР ПРОБКА СНЕГИРЬ ЗАЯЦ ХАСКИ ЛАПЛАНДИЯ 16657999 ЛЕДЯНКА СНЕЖКИ МОРКОВКА ТУЛУП 16159210 ХОККЕЙ КЛЮШКА ШАЙБА 780418159 СНОУБОРД СНЕГОХОД 21265298207 ЛЫЖНЯ ФИГУРИСТ 690337716231 ПОРОША 21260235910 НАСТ ГОЛОЛЁД ПРОРУБЬ ЛЬДИНА СИЯНИЕ СНЕГОКАТ СНЕГОСТУПЫ МЕТЛА УТРЕННИК ЯРМАРКА КОРПОРАТИВ КОЛЯДКИ 709165884 СОЧЕЛЬНИК 45179824 ВЕРТЕП 2421064 КАНУН ВИКТОРИНА 24956179 ЛОТЕРЕЯ КАРАОКЕ ТАНЦЫ ДИСКОТЕКА КОНЦЕРТ КОНКУРС ЛОТО ПРЕДСКАЗАНИЕ 5364900 МОРОЗКО САНТА ГНОМ РУДОЛЬФ ОТСЧЁТ ОБРАЩЕНИЕ ДВЕНАДЦАТЬ СКАТЕРТЬ ХРУСТАЛЬ`;
 const PAL = [['#ff6b6b','#a3141c'],['#ffd75e','#b06f06'],['#46e39a','#0b6b45'],['#66b8ff','#1443a3'],['#ff86d4','#a0157a'],['#eef2fa','#6f7fa3'],['#bb95ff','#4e23a6'],['#ffa24d','#b0420a']];
 const TPL = ['plain','stripes','dots','belt','drop'];
 const ROW = 470;
@@ -206,12 +206,33 @@ function buildGarland(){
 }
 
 /* ---------- состояние ---------- */
-// The printed key uses the order of DEF. Keep published entries in place and append new ones.
+// Slots are permanent printed numbers. A retired slot holds its old spelling's numeric key.
+const numberedSlots = DEF.trim().split(/\s+/);
+const retiredKeys = new Set(numberedSlots.filter(slot => /^\d+$/.test(slot)));
 const standardWords = parse(DEF);
-const standardNumbers = new Map(standardWords.map((w,i) => [w, i + 1]));
-let bank = parse(store.get('ny-bank') || DEF); if (!bank.length) bank = standardWords;
+const standardNumbers = new Map();
+numberedSlots.forEach((slot, i) => {
+  if (!retiredKeys.has(slot)) standardNumbers.set(slot, i + 1);
+});
+// Old browsers saved whole decks, including standard words. Keep custom words during migration.
+const bankKey = 'ny-bank-v2';
+function loadBank(){
+  const current = store.get(bankKey);
+  if (current !== null) return parse(current);
+  const legacy = store.get('ny-bank');
+  if (legacy === null) return standardWords;
+  const kept = parse(legacy).filter(word => {
+    let key = 0n;
+    for (const letter of word.replace(/Ё/g, 'Е')) key = key * 33n + BigInt(letter.charCodeAt(0) - 0x410 + 1);
+    return !retiredKeys.has(String(key));
+  });
+  const migrated = kept.length ? kept : standardWords;
+  store.set(bankKey, migrated.join(' '));
+  return migrated;
+}
+let bank = loadBank(); if (!bank.length) bank = standardWords;
 function customNumbers(words){
-  return new Map(words.filter(w => !standardNumbers.has(w)).map((w,i) => [w, standardWords.length + i + 1]));
+  return new Map(words.filter(w => !standardNumbers.has(w)).map((w,i) => [w, numberedSlots.length + i + 1]));
 }
 let extraNumbers = customNumbers(bank);
 let len = store.get('ny-len') || 'all';
@@ -439,11 +460,11 @@ ta.oninput = () => { $('#bankError').hidden = true; syncPanel(); };
 $('#bSave').onclick = () => {
   const draft = parse(ta.value);
   if (!draft.length) { $('#bankError').hidden = false; ta.focus(); return; }
-  bank = draft; extraNumbers = customNumbers(bank); deck = []; store.set('ny-bank', bank.join(' '));
+  bank = draft; extraNumbers = customNumbers(bank); deck = []; store.set(bankKey, bank.join(' '));
   panel.close(); stage.focus(); newWord();
 };
 $('#bReset').onclick = () => {
-  bank = standardWords; extraNumbers = customNumbers(bank); deck = []; store.set('ny-bank', DEF);
+  bank = standardWords; extraNumbers = customNumbers(bank); deck = []; store.set(bankKey, bank.join(' '));
   ta.value = bank.join('\n'); $('#bankError').hidden = true; syncPanel();
 };
 addEventListener('storage', e => {
